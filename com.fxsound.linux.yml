@@ -1,0 +1,30 @@
+app-id: com.fxsound.linux
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: fxsound-linux
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  - --talk-name=org.kde.StatusNotifierWatcher
+
+modules:
+  - name: fxsound-linux
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 fxsound-linux /app/bin/fxsound-linux
+      - install -Dm644 com.fxsound.linux.desktop /app/share/applications/com.fxsound.linux.desktop
+      - install -Dm644 com.fxsound.linux.metainfo.xml /app/share/metainfo/com.fxsound.linux.metainfo.xml
+      - install -Dm644 128x128.png /app/share/icons/hicolor/128x128/apps/com.fxsound.linux.png
+    sources:
+      - type: file
+        path: src-tauri/target/release/fxsound-linux
+      - type: file
+        path: com.fxsound.linux.desktop
+      - type: file
+        path: com.fxsound.linux.metainfo.xml
+      - type: file
+        path: src-tauri/icons/128x128.png

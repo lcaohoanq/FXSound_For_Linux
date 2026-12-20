@@ -91,3 +91,23 @@ text or screenshot changes between releases need that workflow run once.
 
 Flathub and the AUR are not packaged yet. Contributions are welcome; see
 [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Testing Flatpak packages
+
+Run **Actions → Flatpak → Run workflow** on the desired branch. The workflow
+packages the Tauri release binary from that checkout. The manifest has no
+separate version to bump. The two smoke jobs install the same x86-64 artifact
+and check routing, a single audio arrival at the speakers and sink cleanup
+on PipeWire and PulseAudio. Use disposable runners for these tests.
+
+After both jobs pass, download and unzip the `flatpak` artifact. Quit any
+running copy of FXSound before testing the bundle.
+
+```bash
+flatpak install --user ./fxsound-linux_*.flatpak
+flatpak run com.fxsound.linux
+```
+
+Check the UI, microphone, tray and output restoration on quit on a real
+desktop before distribution. The workflow only uploads a test artifact.
+It does not publish to Flathub or modify GitHub Releases.

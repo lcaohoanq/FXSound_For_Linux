@@ -1,0 +1,76 @@
+name: Flatpak
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feat/flatpak*']
+  pull_request:
+    paths:
+      - .github/workflows/flatpak.yml
+      - com.fxsound.linux.*
+      - tests/flatpak-smoke.sh
+      - src-tauri/Cargo.*
+      - src-tauri/tauri.conf.json
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder libwebkit2gtk-4.1-dev \
+            libgtk-3-dev librsvg2-dev libpulse-dev libssl-dev
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+      - run: npm ci
+      - run: npm run tauri:build -- --no-bundle
+      - name: Package Tauri binary
+        run: |
+          flatpak-builder --user --install-deps-from=flathub --repo=repo build-dir com.fxsound.linux.yml
+          version=$(node -p "require('./package.json').version")
+          flatpak build-bundle --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
+            repo "fxsound-linux_${version}_amd64.flatpak" com.fxsound.linux master
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak
+          path: '*.flatpak'
+          if-no-files-found: error
+
+  smoke:
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [pw, pa]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: flatpak
+      - name: Install bundle and audio tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak pulseaudio-utils dbus-x11 xvfb python3-numpy sox
+          if [ "${{ matrix.server }}" = pw ]; then
+            sudo apt-get install -y pipewire pipewire-pulse wireplumber pipewire-bin
+          else
+            sudo apt-get install -y pulseaudio
+          fi
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive -y --bundle ./*.flatpak
+      - name: Verify sandboxed audio routing
+        run: bash tests/flatpak-smoke.sh ${{ matrix.server }}
+        timeout-minutes: 3
