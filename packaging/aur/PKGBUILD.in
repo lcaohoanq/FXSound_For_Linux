@@ -1,0 +1,23 @@
+pkgname=fxsound-linux-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Audio enhancer with a 10-band equalizer and effects for Linux'
+arch=('x86_64')
+url='https://github.com/Raul909/FXSound_For_Linux'
+license=('MIT')
+depends=('gtk3' 'webkit2gtk-4.1' 'libpulse' 'pulse-native-provider' 'libayatana-appindicator')
+provides=("fxsound-linux=$pkgver")
+conflicts=('fxsound-linux')
+options=('!strip' '!debug')
+_deb="fxsound-linux_${pkgver}_amd64.deb"
+source=("$url/releases/download/v$pkgver/$_deb" 'LICENSE')
+noextract=("$_deb")
+sha256sums=('@DEB_SHA256@'
+            '@LICENSE_SHA256@')
+
+package() {
+  bsdtar -xOf "$_deb" 'data.tar.*' | bsdtar --no-same-owner -xf - -C "$pkgdir" usr
+  test -x "$pkgdir/usr/bin/fxsound-linux"
+  test -f "$pkgdir/usr/share/applications/fxsound-linux.desktop"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
