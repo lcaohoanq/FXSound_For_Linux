@@ -91,7 +91,7 @@ Fedora and Arch package names are in the [guide](GUIDE.md#build-from-source).
 
 ## Contributing
 
-Bug reports, presets, translations, packaging and code are welcome; start with [CONTRIBUTING.md](CONTRIBUTING.md). Releases are cut from tags and publish to GitHub, the Snap Store and the website in one go ([DEPLOYMENT.md](DEPLOYMENT.md)).
+Bug reports, presets, translations, packaging and code are welcome; start with [CONTRIBUTING.md](CONTRIBUTING.md). Releases are cut from tags and publish to GitHub, the Snap Store and the website, with optional AUR publishing ([DEPLOYMENT.md](DEPLOYMENT.md)).
 
 Thanks to the people whose code is in FXSound for Linux: [@Davicjc](https://github.com/Davicjc) (configuration export and import, #520) and [@lcaohoanq](https://github.com/lcaohoanq) (the layout for large windows and tiling window managers, #532). The full list is on the [contributors page](https://github.com/Raul909/FXSound_For_Linux/graphs/contributors). Thanks too to everyone who reports bugs and plans features in the issues; the [changelog](CHANGELOG.md) names them.
 

@@ -42,6 +42,7 @@ The tag runs `.github/workflows/release.yml`:
 | Job | Result |
 |---|---|
 | `build` | AppImage, `.deb` and `.rpm`, and the GitHub Release with the CHANGELOG section as its notes |
+| `aur` | optionally publishes `fxsound-linux-bin` from the GitHub Release asset (see below) |
 | `snap` | builds the Snap and releases it to `latest/stable` |
 | `deploy-landing` | builds the EQ Lab's engine from `audio.rs` (`scripts/build-web-engine.sh`), then deploys `landing/` to Cloudflare Pages production (`--branch=main`) |
 | `store-listing` | pushes the Snap Store text, links, categories, icon, screenshots and banner (`scripts/snap-store-listing.py`) |
@@ -93,3 +94,40 @@ There is no AUR package yet; contributions are welcome, see
 [CONTRIBUTING.md](CONTRIBUTING.md). There is no Flatpak: Flathub doesn't
 accept apps named after another company's product, and the bundle attached to
 an earlier release is no longer built.
+
+## AUR publishing
+
+The optional `aur` job packages the official x86_64 GitHub release for Arch.
+It generates `PKGBUILD` from `packaging/aur/PKGBUILD.in`, calculates SHA-256
+checksums for the published Debian package and license, and runs `makepkg`.
+Only `PKGBUILD`, `.SRCINFO` and `LICENSE` go to the AUR Git repository.
+CI also tests the recipe against the local bundle without AUR credentials.
+
+### One-time setup
+
+1. Check the [AUR](https://aur.archlinux.org/) for an existing package and
+   review the [submission guidelines](https://wiki.archlinux.org/title/AUR_submission_guidelines).
+   Register a dedicated SSH public key with the maintainer's AUR account.
+2. In GitHub Settings → Secrets and variables → Actions, add the corresponding
+   unencrypted private key as the repository secret `AUR_SSH_PRIVATE_KEY`.
+3. Set repository variables `AUR_USERNAME` and `AUR_EMAIL` for the public Git
+   author. Set `AUR_KNOWN_HOSTS` to a full OpenSSH known_hosts line for
+   `aur.archlinux.org`. Verify the fingerprint against the AUR homepage before
+   saving the line.
+4. Set the repository variable `AUR_ENABLED` to `true`. The next stable
+   `vX.Y.Z` release on Raul909/FXSound_For_Linux pushes to the AUR master
+   branch. After the first successful push, users can install with
+   `yay -S fxsound-linux-bin`.
+
+### Test locally on Arch
+
+With base-devel and the runtime dependencies in the template installed, run
+these commands as a regular user after `npm run tauri:build`.
+
+```bash
+version=$(node -p "require('./package.json').version")
+work=$(mktemp -d)
+cp "src-tauri/target/release/bundle/deb/fxsound-linux_${version}_amd64.deb" "$work/"
+scripts/build-aur.sh "$version" "$work"
+pacman -Qip "$work"/*.pkg.tar.zst
+```

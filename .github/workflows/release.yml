@@ -129,3 +129,61 @@ jobs:
     uses: ./.github/workflows/snap-store-listing.yml
     secrets:
       SNAPCRAFT_TOKEN: ${{ secrets.SNAPCRAFT_TOKEN }}
+
+  aur:
+    needs: build
+    if: vars.AUR_ENABLED == 'true' && !contains(github.ref_name, '-') && github.repository == 'Raul909/FXSound_For_Linux'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    concurrency: aur-fxsound-linux-bin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build and verify the recipe against the published asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          gh release download "$GITHUB_REF_NAME" --pattern "fxsound-linux_${version}_amd64.deb" --dir "$RUNNER_TEMP/package"
+          scripts/build-aur.sh "$version" "$RUNNER_TEMP/package"
+
+      - name: Publish fxsound-linux-bin
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          AUR_KNOWN_HOSTS: ${{ vars.AUR_KNOWN_HOSTS }}
+          GIT_AUTHOR_NAME: ${{ vars.AUR_USERNAME }}
+          GIT_AUTHOR_EMAIL: ${{ vars.AUR_EMAIL }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/aur_key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > "$key"
+          printf '%s\n' "$AUR_KNOWN_HOSTS" > "$RUNNER_TEMP/aur_hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/aur_hosts"
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          git clone ssh://aur@aur.archlinux.org/fxsound-linux-bin.git "$RUNNER_TEMP/aur"
+          cd "$RUNNER_TEMP/aur"
+          if [[ -f .SRCINFO ]]; then
+            current=$(awk '$1 == "pkgver" { print $3 }' .SRCINFO)
+            version=${GITHUB_REF_NAME#v}
+            if [[ "$current" == "$version" ]]; then
+              published=$(awk '$1 == "sha256sums" { print $3 }' .SRCINFO)
+              candidate=$(awk '$1 == "sha256sums" { print $3 }' "$RUNNER_TEMP/package/.SRCINFO")
+              if [[ -z "$published" || "$published" != "$candidate" ]]; then
+                echo "::error::AUR checksums missing or changed for $version. Publish a new version."
+                exit 1
+              fi
+            fi
+            if [[ $(printf '%s\n' "$current" "$version" | sort -V | tail -1) != "$version" ]]; then
+              echo "Skipping older release $version (AUR has $current)"
+              exit 0
+            fi
+          fi
+          cp "$RUNNER_TEMP/package"/{PKGBUILD,.SRCINFO,LICENSE} .
+          git add PKGBUILD .SRCINFO LICENSE
+          git diff --cached --quiet && exit 0
+          git commit -m "Update fxsound-linux-bin to $GITHUB_REF_NAME"
+          git push origin HEAD:master
