@@ -169,6 +169,14 @@ jobs:
           if [[ -f .SRCINFO ]]; then
             current=$(awk '$1 == "pkgver" { print $3 }' .SRCINFO)
             version=${GITHUB_REF_NAME#v}
+            if [[ "$current" == "$version" ]]; then
+              published=$(awk '$1 == "sha256sums" { print $3 }' .SRCINFO)
+              candidate=$(awk '$1 == "sha256sums" { print $3 }' "$RUNNER_TEMP/package/.SRCINFO")
+              if [[ -z "$published" || "$published" != "$candidate" ]]; then
+                echo "::error::AUR checksums missing or changed for $version. Publish a new version."
+                exit 1
+              fi
+            fi
             if [[ $(printf '%s\n' "$current" "$version" | sort -V | tail -1) != "$version" ]]; then
               echo "Skipping older release $version (AUR has $current)"
               exit 0
